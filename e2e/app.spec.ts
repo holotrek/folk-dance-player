@@ -364,6 +364,6 @@ test('each start backs up the library first, and the log says so', async () => {
   const backups = readdirSync(join(space.userData, 'backups'))
   expect(backups).toEqual([expect.stringMatching(/^folk-dance-player-.*\.sqlite$/)])
   const log = readFileSync(join(space.userData, 'logs', 'main.log'), 'utf8')
-  expect(log).toMatch(/\[info\] Folk Dance Player 0\.\d+\.\d+ starting/)
+  expect(log).toMatch(/\[info\] Folk Dance Player \d+\.\d+\.\d+ starting/)
   expect(log).toContain(`Backed up the library to ${join(space.userData, 'backups', backups[0])}`)
 })
