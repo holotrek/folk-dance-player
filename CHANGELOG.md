@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-18
+
 ### Fixed
 
 - Unplugging the projector's display and plugging it back in now returns the projector view to that display, instead of sometimes swapping places with the app window.
