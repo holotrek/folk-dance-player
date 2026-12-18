@@ -18,6 +18,19 @@ describe('distSteps', () => {
     ])
   })
 
+  test('extra arguments go to electron-builder, as they did when `npm run dist --` ran it directly', () => {
+    const extra = ['-c.mac.identity=Evan Kaiser (AQM822PPT3)', '-c.mac.hardenedRuntime=true']
+    expect(distSteps('darwin', extra).at(-1)).toEqual([
+      'npx',
+      'electron-builder',
+      '--mac',
+      '--publish',
+      'never',
+      ...extra
+    ])
+    expect(distSteps('darwin', extra).slice(0, 2)).toEqual(distSteps('darwin').slice(0, 2))
+  })
+
   test('elsewhere there is no installer to build', () => {
     expect(() => distSteps('linux')).toThrow('No installer for linux')
   })
