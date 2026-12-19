@@ -178,7 +178,33 @@ a:focus-visible {
   font-size: 0.9rem;
 }
 
-.windows-note {
+.windows-get {
+  display: none;
+}
+
+.windows-cta {
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
+.windows-get .fine {
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
+/* Windows visitors get the Microsoft Store button first, and a link to the unsigned installer
+   that opens a warning (system.js marks the page). Everyone who is not on a Mac or Windows gets
+   only the note that the app runs on those two. */
+[data-system='windows'] .cta,
+[data-system='other'] .cta {
+  display: none;
+}
+
+[data-system='windows'] .windows-get {
+  display: block;
+}
+
+.system-note {
   display: none;
   max-width: 34rem;
   margin: 0 auto 1rem;
@@ -187,18 +213,13 @@ a:focus-visible {
   border-radius: 6px;
 }
 
-/* Windows visitors get no download button, only the note that a Windows version is coming
-   (system.js marks the page). */
-[data-system='windows'] .cta {
-  display: none;
-}
-
-[data-system='windows'] .windows-note {
+[data-system='other'] .system-note {
   display: block;
 }
 
 /* Apple Music sync and the .dmg install steps are Mac-only. */
-[data-system='windows'] [data-mac-only] {
+[data-system='windows'] [data-mac-only],
+[data-system='other'] [data-mac-only] {
   display: none;
 }
 
@@ -368,6 +389,50 @@ a:focus-visible {
   fill: none;
   stroke: var(--gold);
   stroke-width: 3px;
+}
+
+/* The warning before the direct Windows download */
+.direct {
+  max-width: 32rem;
+  padding: 1.5rem;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+.direct::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.direct h2 {
+  margin-top: 0;
+}
+
+.direct-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.plain {
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.plain:hover {
+  border-color: var(--muted);
+}
+
+.plain:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
 }
 
 /* The privacy policy page */
