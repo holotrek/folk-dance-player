@@ -6,7 +6,7 @@
     <title>Folk Dance Player: a music player for folk dance organizers</title>
     <meta
       name="description"
-      content="A free music player for folk dance organizers. Build the program, play it with teaching stops, and show dancers a large projector view with each dance's slide. For Mac; a Windows version is coming."
+      content="A free music player for folk dance organizers. Build the program, play it with teaching stops, and show dancers a large projector view with each dance's slide. For Mac and Windows."
     />
     <link rel="canonical" href="https://folkdanceplayer.com/" />
     <meta name="theme-color" content="#16161a" />
@@ -76,15 +76,20 @@
           </a>
           <span class="version" data-version-line hidden></span>
         </p>
-        <p class="windows-note" data-windows-note>
-          You're on Windows. Folk Dance Player for Windows (beta) is on the
-          <a href="https://github.com/holotrek/folk-dance-player/releases/latest"
-            >latest release page</a
-          >: download <strong>Folk-Dance-Player-Setup-&lt;version&gt;.exe</strong>. It isn't signed
-          yet, so Chrome may say it's "dangerous" and Windows may say "Windows protected your PC".
-          Choose <strong>Keep</strong> in Chrome's downloads list, then
-          <strong>More info → Run anyway</strong>.
-        </p>
+        <div class="windows-get" data-windows-get>
+          <p class="windows-cta">
+            <!-- TODO: replace the placeholder with the app's Microsoft Store link once it is
+                 certified (https://apps.microsoft.com/detail/<Store ID>). -->
+            <a class="button" data-store-link href="https://apps.microsoft.com/"
+              >Get it from the Microsoft Store</a
+            >
+          </p>
+          <p class="fine">
+            <a href="https://github.com/holotrek/folk-dance-player/releases/latest" data-direct-open
+              >Download outside the Store</a
+            >
+          </p>
+        </div>
         <p class="fine">Free. macOS 12 or later, Apple silicon or Intel.</p>
 
         <figure class="shot shot-hero">
@@ -264,15 +269,20 @@
           </a>
           <span class="version" data-version-line hidden></span>
         </p>
-        <p class="windows-note" data-windows-note>
-          Folk Dance Player for Windows (beta) is on the
-          <a href="https://github.com/holotrek/folk-dance-player/releases/latest"
-            >latest release page</a
-          >: download <strong>Folk-Dance-Player-Setup-&lt;version&gt;.exe</strong>. It isn't signed
-          yet, so Chrome may say it's "dangerous" and Windows may say "Windows protected your PC".
-          Choose <strong>Keep</strong> in Chrome's downloads list, then
-          <strong>More info → Run anyway</strong>.
-        </p>
+        <div class="windows-get" data-windows-get>
+          <p class="windows-cta">
+            <!-- TODO: replace the placeholder with the app's Microsoft Store link once it is
+                 certified (https://apps.microsoft.com/detail/<Store ID>). -->
+            <a class="button" data-store-link href="https://apps.microsoft.com/"
+              >Get it from the Microsoft Store</a
+            >
+          </p>
+          <p class="fine">
+            <a href="https://github.com/holotrek/folk-dance-player/releases/latest" data-direct-open
+              >Download outside the Store</a
+            >
+          </p>
+        </div>
         <ol class="steps" data-mac-only>
           <li>Open the downloaded <strong>.dmg</strong>.</li>
           <li>Drag <strong>Folk Dance Player</strong> to <strong>Applications</strong>.</li>
@@ -290,6 +300,35 @@
         </p>
       </section>
     </main>
+
+    <dialog class="direct" id="direct-dialog" aria-labelledby="direct-title">
+      <h2 id="direct-title">Download outside the Store</h2>
+      <p>
+        This installer is <strong>not signed</strong> yet, so your browser and Windows will warn you
+        about it. That is expected for a program that isn't widely downloaded yet; the Microsoft
+        Store version has no warning.
+      </p>
+      <ol>
+        <li>
+          If Chrome says the file is "dangerous", open the downloads list and choose
+          <strong>Keep</strong>.
+        </li>
+        <li>
+          Run the installer. If Windows says "Windows protected your PC", choose
+          <strong>More info</strong>, then <strong>Run anyway</strong>.
+        </li>
+      </ol>
+      <p class="direct-actions">
+        <a
+          class="button"
+          data-download-exe
+          href="https://github.com/holotrek/folk-dance-player/releases/latest"
+          >Download for Windows (.exe)</a
+        >
+        <button type="button" class="plain" data-direct-close>Close</button>
+      </p>
+      <p class="fine"><span data-version-line hidden></span></p>
+    </dialog>
 
     <footer class="foot">
       <p>
