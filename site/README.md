@@ -22,7 +22,7 @@ marks the page `windows` or `other`, and `style.css` swaps the buttons. A Mac (a
 script) gets the Mac download button. Windows gets the Microsoft Store button, and a "Download outside
 the Store" link that opens a warning about the unsigned installer before the `.exe` link. Everyone
 else (Linux, Android, iPhone, iPad, ChromeOS) gets no download, only a note that the app runs on macOS
-and Windows. An iPad's desktop-site Mac user agent is told apart by its touch screen. Anything marked
+and Windows. An iPad asking for the desktop site looks like a Mac and gets the Mac button (a Mac can have a touch screen, so touch is not used). Anything marked
 `data-mac-only` (the Apple Music sync feature and the install steps) is hidden unless on a Mac.
 
 ## Hosting
