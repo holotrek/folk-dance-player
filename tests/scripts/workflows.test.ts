@@ -121,3 +121,29 @@ describe('Prepare Release', () => {
     expect(prepare).toMatch(/\\?`\.dmg\\?`[^\n]*\\?`\.exe\\?`/) // escaped for the shell
   })
 })
+
+describe('Preview Site', () => {
+  const preview = workflow('preview-site.yml')
+
+  it('runs for pull requests that change site/, and never on pull_request_target', () => {
+    expect(preview).toMatch(/pull_request:\n\s+types: \[opened, synchronize, reopened, closed\]/)
+    expect(preview).toMatch(/paths: \[site\/\*\*\]/)
+    expect(preview).not.toContain('pull_request_target')
+  })
+
+  it("deploys only a pull request from this repository (a fork's can't read the token)", () => {
+    expect(preview).toContain('github.event.pull_request.head.repo.full_name == github.repository')
+  })
+
+  it('uploads the page while the pull request is open, and removes the preview when it closes', () => {
+    expect(preview).toMatch(/if: github\.event\.action != 'closed'[\s\S]*action: upload/)
+    expect(preview).toMatch(/if: github\.event\.action == 'closed'[\s\S]*action: close/)
+  })
+
+  it('uses the same site folder and token as Deploy Site, and never publishes production', () => {
+    expect(preview).toContain('secrets.AZURE_STATIC_WEB_APPS_API_TOKEN')
+    expect(preview).toContain('app_location: site')
+    expect(preview).not.toMatch(/deployment_environment:\s*production/i)
+    expect(workflow('deploy-site.yml')).toContain('branches: [main]')
+  })
+})
