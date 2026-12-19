@@ -1,0 +1,160 @@
+# Publish to Microsoft Store: send a released version's Store package to Partner Center with the
+# Microsoft Store Developer CLI (msstore). Run it by hand from the Actions tab, on main.
+# - It never runs on a push, a pull request, a schedule or a release, and Create Release does not start it.
+# - It rebuilds the package from the release's tag (the build artifacts of an old run expire, and the
+#   Store version must be the app's version), so the version you give must already be released.
+# - Without "Submit" ticked (the default) it only checks: the version, the credentials, the app, and
+#   whether a submission is pending. Nothing in the Store changes.
+# - With "Submit" ticked it uploads the package, puts the CHANGELOG notes in as the release notes and
+#   sends the submission to certification. It stops if a submission is already pending.
+# The credentials are secrets of the Package environment, which needs the maintainer's approval.
+# CONTRIBUTING.md ("The Microsoft Store package") has the one-time setup.
+name: Publish to Microsoft Store
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The released version to submit, like 1.0.1 (its tag v1.0.1 must exist)'
+        type: string
+        required: true
+      submit:
+        description: 'Submit to the Store (unticked: check only, change nothing)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-store
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run Publish to Microsoft Store on main (pick main under 'Use workflow from')."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the tags
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          version="${REQUESTED#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$REQUESTED' is not a version like 1.0.1."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: The tag exists, matches, has notes, and is a version the Store accepts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/store-publish.mts check "$VERSION"
+
+  build:
+    name: Build the Store package
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/v${{ needs.check.outputs.version }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global npm@12.1.0
+      - run: npm ci
+      - name: Build the Store package
+        shell: bash
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+        run: node scripts/store.mts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-package-release
+          path: dist/*.appx
+          retention-days: 7
+          if-no-files-found: error
+
+  submit:
+    name: Submit to the Store
+    needs: [check, build]
+    runs-on: windows-latest
+    # The Partner Center credentials are secrets of this environment, which asks for approval.
+    environment: Package
+    defaults:
+      run:
+        shell: bash
+    env:
+      STORE_PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the tags: the notes come from the released CHANGELOG
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: store-package-release
+          path: package
+      - name: Set up the Microsoft Store Developer CLI
+        uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        with:
+          version: 'v0.4.4'
+      - name: Configure the CLI with the Partner Center credentials
+        env:
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_SELLER_ID: ${{ secrets.STORE_SELLER_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+        run: |
+          if [ -z "$STORE_PRODUCT_ID" ]; then
+            echo "::error::Set the repository variable STORE_PRODUCT_ID (the app's Store ID in Partner Center)."
+            exit 1
+          fi
+          msstore settings --enableTelemetry false
+          msstore reconfigure --tenantId "$STORE_TENANT_ID" --sellerId "$STORE_SELLER_ID" \
+            --clientId "$STORE_CLIENT_ID" --clientSecret "$STORE_CLIENT_SECRET"
+      - name: The app is reachable with these credentials
+        run: msstore apps get "$STORE_PRODUCT_ID"
+      - name: What is the Store doing with the app?
+        run: msstore submission status "$STORE_PRODUCT_ID" | tee status.txt
+      # A submission still in certification (or one this script cannot read) is never replaced. A
+      # check-only run reports it and goes on.
+      - name: No submission is pending
+        continue-on-error: ${{ inputs.submit != true }}
+        run: node scripts/store-publish.mts idle status.txt
+      - name: Upload the package, keeping the submission a draft
+        if: inputs.submit == true
+        run: |
+          package="$(ls package/*.appx)"
+          msstore publish package --inputFile "$package" --appId "$STORE_PRODUCT_ID" --noCommit
+      - name: Put the release notes in the draft
+        if: inputs.submit == true
+        run: |
+          node scripts/store-publish.mts notes "$VERSION" notes.txt
+          msstore submission get "$STORE_PRODUCT_ID" > submission.json
+          node scripts/store-publish.mts set-notes submission.json updated.json notes.txt
+          msstore submission update "$STORE_PRODUCT_ID" "$(cat updated.json)"
+      - name: Send the submission to certification
+        if: inputs.submit == true
+        run: |
+          msstore submission publish "$STORE_PRODUCT_ID"
+          msstore submission status "$STORE_PRODUCT_ID"
