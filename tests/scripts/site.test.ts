@@ -5,11 +5,26 @@ const read = (file: string): string => readFileSync(`site/${file}`, 'utf8')
 const html = read('index.html')
 
 // Runs the page's blocking script against a fake page, as a browser with this user agent would.
-function systemOf(userAgent: string, maxTouchPoints = 0): string | undefined {
+interface Device {
+  maxTouchPoints?: number
+  finePointer?: boolean // the primary pointer is a mouse or trackpad
+  hover?: boolean // the primary input can hover
+}
+
+function systemOf(userAgent: string, device: Device = {}): string | undefined {
+  const { maxTouchPoints = 0, finePointer = true, hover = true } = device
   const root = { dataset: {} as Record<string, string> }
-  new Function('document', 'navigator', read('system.js'))(
+  const matchMedia = (query: string): { matches: boolean } => ({
+    matches: query.includes('pointer: fine')
+      ? finePointer
+      : query.includes('hover: hover')
+        ? hover
+        : false
+  })
+  new Function('document', 'navigator', 'window', read('system.js'))(
     { documentElement: root },
-    { userAgent, maxTouchPoints }
+    { userAgent, maxTouchPoints },
+    { matchMedia }
   )
   return root.dataset['system']
 }
@@ -42,10 +57,33 @@ describe('the visitor’s system', () => {
     }
   })
 
-  it('treats a Mac with a touch screen as a Mac (an iPad asking for the desktop site looks the same)', () => {
+  it('treats a Mac with a touch screen as a Mac: its trackpad is the main pointer', () => {
     expect(
-      systemOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5)
+      systemOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', {
+        maxTouchPoints: 10,
+        finePointer: true,
+        hover: true
+      })
     ).toBeUndefined()
+  })
+
+  it('treats an iPad asking for the desktop site as "other": touch is its main pointer, even with a trackpad', () => {
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15'
+    expect(systemOf(mac, { maxTouchPoints: 5, finePointer: false, hover: false })).toBe('other')
+    expect(systemOf(mac, { maxTouchPoints: 5, finePointer: false, hover: true })).toBe('other')
+    expect(systemOf(mac, { maxTouchPoints: 5, finePointer: true, hover: false })).toBe('other')
+  })
+
+  it('does not look at the pointer for a Mac without touch, or when matchMedia is missing', () => {
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15'
+    expect(systemOf(mac, { finePointer: false, hover: false })).toBeUndefined()
+    const root = { dataset: {} as Record<string, string> }
+    new Function('document', 'navigator', 'window', read('system.js'))(
+      { documentElement: root },
+      { userAgent: mac, maxTouchPoints: 5 },
+      {}
+    )
+    expect(root.dataset['system']).toBeUndefined()
   })
 
   it('loads before the page is drawn (a blocking script in the head), so the button never flashes', () => {
