@@ -17,10 +17,13 @@ Then open http://localhost:8765. The download buttons point at the latest releas
 
 `index.html` carries the title, description, canonical link, social tags and `SoftwareApplication`
 structured data; `robots.txt` and `sitemap.xml` sit beside it (update the sitemap's `lastmod` when the
-page changes). A visitor on Windows gets no download button, only the note that a Windows version is
-coming: `system.js` (a blocking script in the head) marks the page and `style.css` hides the
-buttons and anything marked `data-mac-only` (the Apple Music sync feature and the install steps).
-When Windows is released, replace those rules with a Windows button and Windows steps.
+page changes). What a visitor sees depends on their system: `system.js` (a blocking script in the head)
+marks the page `windows` or `other`, and `style.css` swaps the buttons. A Mac (and anyone without the
+script) gets the Mac download button. Windows gets the Microsoft Store button, and a "Download outside
+the Store" link that opens a warning about the unsigned installer before the `.exe` link. Everyone
+else (Linux, Android, iPhone, iPad, ChromeOS) gets no download, only a note that the app runs on macOS
+and Windows. An iPad's desktop-site Mac user agent is told apart by its touch screen. Anything marked
+`data-mac-only` (the Apple Music sync feature and the install steps) is hidden unless on a Mac.
 
 ## Hosting
 

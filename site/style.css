@@ -193,8 +193,10 @@ a:focus-visible {
 }
 
 /* Windows visitors get the Microsoft Store button first, and a link to the unsigned installer
-   that opens a warning (system.js marks the page). */
-[data-system='windows'] .cta {
+   that opens a warning (system.js marks the page). Everyone who is not on a Mac or Windows gets
+   only the note that the app runs on those two. */
+[data-system='windows'] .cta,
+[data-system='other'] .cta {
   display: none;
 }
 
@@ -202,8 +204,22 @@ a:focus-visible {
   display: block;
 }
 
+.system-note {
+  display: none;
+  max-width: 34rem;
+  margin: 0 auto 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+}
+
+[data-system='other'] .system-note {
+  display: block;
+}
+
 /* Apple Music sync and the .dmg install steps are Mac-only. */
-[data-system='windows'] [data-mac-only] {
+[data-system='windows'] [data-mac-only],
+[data-system='other'] [data-mac-only] {
   display: none;
 }
 
