@@ -27,6 +27,12 @@ When Windows is released, replace those rules with a Windows button and Windows 
 Azure Static Web Apps (free tier). The `Deploy Site` workflow publishes `site/` when it changes on
 `main`.
 
+Previews: a pull request that changes `site/` gets its own address on the same Static Web App
+(`Preview Site` workflow; the action comments it on the pull request, and it is removed when the
+pull request closes). It is the real hosting, so `staticwebapp.config.json` (headers, the content
+security policy, routes) applies as it will in production. The free plan keeps three previews at a
+time. Only branches of this repository get one: a fork's pull request can't read the token.
+
 One-time setup:
 
 1. In the Azure portal, create a **Static Web App** (Free plan, deployment source **Other**).
