@@ -110,6 +110,83 @@ describe('the Microsoft Store package in CI', () => {
   })
 })
 
+describe('Publish to Microsoft Store', () => {
+  const publish = workflow('publish-store.yml')
+  const submit = publish.slice(publish.indexOf('  submit:'))
+
+  it('runs only when a person starts it, and only on main', () => {
+    const on = publish.slice(publish.indexOf('\non:'), publish.indexOf('\npermissions:'))
+    expect(on).toContain('workflow_dispatch:')
+    expect(on).not.toMatch(/push:|pull_request|schedule:|workflow_run:|release:/)
+    expect(publish).toMatch(/github\.ref != 'refs\/heads\/main'/)
+    for (const job of ['check', 'build', 'submit']) {
+      expect(publish).toContain(`  ${job}:`)
+    }
+  })
+
+  it('submits nothing unless "submit" is ticked, which is off by default', () => {
+    expect(publish).toMatch(/submit:\n(?:\s+.*\n)*?\s+type: boolean\n\s+default: false/)
+    expect(submit).toContain('if: inputs.submit == true')
+    // Every step that changes the Store sits after the check that no submission is pending.
+    const idle = submit.indexOf('scripts/store-publish.mts idle')
+    expect(idle).toBeGreaterThan(-1)
+    for (const change of [
+      'msstore publish',
+      'msstore submission update',
+      'msstore submission publish'
+    ]) {
+      expect(submit.indexOf(change), change).toBeGreaterThan(idle)
+    }
+  })
+
+  it('keeps the credentials in the Package environment, off the command line text', () => {
+    expect(submit).toMatch(/environment: Package/)
+    expect(publish.match(/environment:/g)).toHaveLength(1)
+    for (const name of [
+      'STORE_TENANT_ID',
+      'STORE_SELLER_ID',
+      'STORE_CLIENT_ID',
+      'STORE_CLIENT_SECRET'
+    ]) {
+      expect(publish).toContain(`secrets.${name}`)
+    }
+    for (const line of publish.split('\n')) {
+      if (/secrets\./.test(line)) expect(line, line).toMatch(/^\s+STORE_[A-Z_]+: \$\{\{ secrets\./)
+    }
+    // Inputs are never pasted into a script: they reach it as environment variables.
+    for (const line of publish.split('\n')) {
+      if (/\$\{\{ *inputs\./.test(line)) expect(line, line).toMatch(/^\s+[\w-]+: /)
+    }
+  })
+
+  it('builds the package from the released tag, not from main', () => {
+    expect(publish).toContain('refs/tags/v')
+    expect(publish).toContain('node scripts/store.mts')
+    expect(publish).toContain('node scripts/store-publish.mts check')
+  })
+
+  it('pins the CLI and its action, and is documented in CONTRIBUTING.md', () => {
+    expect(publish).toMatch(/version: 'v\d+\.\d+\.\d+'/)
+    const contributing = read('CONTRIBUTING.md')
+    for (const name of [
+      'STORE_TENANT_ID',
+      'STORE_SELLER_ID',
+      'STORE_CLIENT_ID',
+      'STORE_CLIENT_SECRET',
+      'STORE_PRODUCT_ID'
+    ]) {
+      expect(contributing, name).toContain(name)
+    }
+  })
+
+  it('is not part of Create Release or the PR Gate', () => {
+    for (const file of [workflow('create-release.yml'), workflow('pr-gate.yml')]) {
+      expect(file).not.toContain('msstore')
+      expect(file).not.toContain('STORE_CLIENT_SECRET')
+    }
+  })
+})
+
 describe('Prepare Release', () => {
   const prepare = workflow('prepare-release.yml')
 

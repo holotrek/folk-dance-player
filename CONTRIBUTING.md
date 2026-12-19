@@ -144,9 +144,50 @@ still works for testing and warns (`storeVersion` in `scripts/store.mts`). The S
 it. `npm run dist:store` builds the package on a Windows machine with the same variables set, or
 `node scripts/store.mts --test` with a placeholder identity.
 
-Later submissions can be automated with the Microsoft Store Developer CLI (`msstore publish`), which needs
-an Azure AD app with Partner Center access (tenant, seller and client IDs and a client secret) and an
-existing app whose first submission was made by hand in Partner Center. Not set up yet.
+#### Submitting later versions with the workflow
+
+After the first submission (made by hand in Partner Center), later versions can be sent by the
+**Publish to Microsoft Store** workflow (`.github/workflows/publish-store.yml`), which uses the Microsoft
+Store Developer CLI (`msstore`). It is separate from Create Release on purpose: a release never touches
+the Store. It runs only when you start it, on `main`, and its job waits for your approval (the `Package`
+environment). It rebuilds the package from the release's tag (the `store-package` artifact expires and
+is not part of the GitHub release), so publish the GitHub release first.
+
+One-time setup:
+
+1. In the [Microsoft Entra admin center](https://entra.microsoft.com/) (the tenant associated with your
+   Partner Center account; Partner Center → Account settings → Tenant can associate or create one),
+   **App registrations → New registration**, any name, single tenant. Copy the **Application (client)
+   ID** and the **Directory (tenant) ID**. Under **Certificates & secrets** make a **client secret** and
+   copy its value at once (it is shown once, and expires: pick a date and put a reminder in your calendar).
+2. In Partner Center → Account settings → **User management → Microsoft Entra applications**, add that
+   application and give it the **Manager** role.
+3. Copy your **Seller ID** from Partner Center → Account settings → Organization profile → Legal info (or
+   Developer settings), and the app's **Store ID** (12 characters, such as `9N…`) from the app's
+   **Product management → Product identity** page or its Store URL.
+4. In GitHub → Settings → Environments → `Package` (required reviewers on), add the secrets
+   `STORE_TENANT_ID`, `STORE_SELLER_ID`, `STORE_CLIENT_ID` and `STORE_CLIENT_SECRET`. In Settings → Secrets
+   and variables → Actions → **Variables** add `STORE_PRODUCT_ID` (the Store ID; not a secret). The
+   `STORE_IDENTITY_NAME`, `STORE_PUBLISHER` and `STORE_PUBLISHER_DISPLAY_NAME` variables from above are
+   used too.
+
+To run it: Actions → Publish to Microsoft Store → Run workflow, **Use workflow from: main**, give the
+released version (`1.0.1`). Leave **Submit** unticked for a check: it rebuilds the package, signs in,
+reads the app and the last submission's status and reports whether a submission is pending, and changes
+nothing in the Store. The first time, and after rotating the secret, do this first. Then run it again
+with **Submit** ticked: it uploads the package into a draft, puts that version's CHANGELOG notes in as
+the release notes, and sends the submission to certification (the job ends there; certification takes
+hours to days, and Partner Center emails the result). It stops without changing anything if a submission
+is already pending (in certification, or a status it does not recognize); wait for it or cancel it in
+Partner Center. A submission failed in certification does not block a new one.
+
+The CLI creates the new submission from the last published one, so listing text, screenshots and prices
+stay as they are in Partner Center; only the package and the release notes change, and a draft you were
+editing in Partner Center is discarded by the upload. Change the listing in Partner Center. The CLI (and
+its setup action) are pinned in the workflow; update them by hand like any other dependency, once a
+release is at least two weeks old. If the submission API rejects the `.appx` or the notes edit, the
+workflow fails before certification starts and the submission stays a draft you can finish in Partner
+Center.
 
 ### Testing the remote
 
