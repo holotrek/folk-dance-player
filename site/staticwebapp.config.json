@@ -1,4 +1,5 @@
 {
+  "routes": [{ "route": "/privacy", "rewrite": "/privacy.html" }],
   "globalHeaders": {
     "Content-Security-Policy": "default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data: https://cdn.buymeacoffee.com; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self' https://cdnjs.buymeacoffee.com; frame-src https://www.buymeacoffee.com https://buymeacoffee.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",

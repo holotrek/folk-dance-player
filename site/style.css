@@ -369,3 +369,21 @@ a:focus-visible {
   stroke: var(--gold);
   stroke-width: 3px;
 }
+
+/* The privacy policy page */
+.policy {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.policy h2 {
+  margin-top: 2rem;
+}
+
+.policy ul {
+  padding-left: 1.25rem;
+}
+
+.policy li {
+  margin-bottom: 0.75rem;
+}
