@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Sync with Apple Music stops showing a red "Couldn't sync" toast for a read that a retry would fix, never stacks identical toasts, and says "There were some issues with the sync with Apple Music" when a sync worked but some files couldn't be read.
+**Goal:** Sync with Apple Music stops showing a red "Couldn't sync" toast for a read that a retry would fix, never stacks identical toasts, and the Music page's status line says how many files a sync couldn't read.
 
-**Spec:** No release spec for a patch; the issues are the requirements: #123 (toast wording, stacking, failure toast after a retry) and #76 (the 30 s read timeout). Background: `docs/superpowers/specs/2026-10-15-apple-music-sync-design.md` §3.3 (controller), §5 (the engine), §6.5 (notices), §7.1 (summary). More 1.0.1 items may be added to this plan later as new tasks.
+**Spec:** No release spec for a patch; the issues are the requirements: #123 (stacking, failure toast after a retry, unreadable count) and #76 (the 30 s read timeout). Background: `docs/superpowers/specs/2026-10-15-apple-music-sync-design.md` §3.3 (controller), §5 (the engine), §6.5 (notices), §7.1 (summary). More 1.0.1 items may be added to this plan later as new tasks.
 
 **Evidence (2026-12-20, 1.0.0 log):** `17:31:07 Synced` · six `Sync with Apple Music failed: The Music library reader did not finish within 30 s` over five minutes (one per window focus, each waiting the full 30 s) · `17:36:38 Synced` with no change. The "Last synced" line was correct (it shows the last success); the failures were visible only as toasts that never close.
 
-**Architecture:** Main's `AppleSync` reads the library through a `LibrarySource`; a new pure `readWithRetry` wraps that read with escalating timeouts. Notices stay one-per-occurrence from main, and the renderer gives each kind a fixed toast id so a repeat replaces instead of stacking and a later successful sync closes the failure toast. A sync that completes with unreadable files raises one `issues` notice per set of files, from `AppleSync.finished`.
+**Architecture:** Main's `AppleSync` reads the library through a `LibrarySource`; a new pure `readWithRetry` wraps that read with escalating timeouts. Notices stay one-per-occurrence from main, and the renderer gives each kind a fixed toast id so a repeat replaces instead of stacking and a later successful sync closes the failure toast. The unreadable count is shown by the status line only; a completed sync with unreadable files raises no toast (`AppleSync.finished` toasts only when something changed).
 
 **Tech Stack:** TypeScript, Electron main + React renderer, Mantine (`@mantine/notifications`), Vitest.
 
@@ -28,7 +28,6 @@ Failure modes the issues imply but no task would test by default (each has its t
 1. A window focus while a retry sequence is running must not start a second sequence, and a sequence that ends in failure must not immediately start another because `again` was set (Task 1).
 2. Sync turned off while a retry is waiting: no further attempts, no failure toast (Task 1).
 3. Two different failures in a row (timeout, then "unavailable") must each still be shown once, and the same failure repeating must not re-toast (Task 2).
-4. The same unreadable file reported by every sync must toast once, not every sync; a different set of files toasts again (Task 3).
 
 ---
 
@@ -36,9 +35,8 @@ Failure modes the issues imply but no task would test by default (each has its t
 
 - `src/main/apple-sync/library-source.ts`: `timedOut` on a failed read; `READ_TIMEOUTS_MS`.
 - Create `src/main/apple-sync/read-with-retry.ts` (pure): `readWithRetry`.
-- `src/main/apple-sync/apple-sync.ts`: use `readWithRetry`; `syncOnce` reports failure to `loop`; issues notice.
-- `src/shared/apple-sync.ts`: `AppleSyncNotice` gains `issues`; `unreadableCount`.
-- `src/renderer/src/apple-sync/AppleSyncNotices.tsx`: fixed ids, `issues` content, hide on a newer sync.
+- `src/main/apple-sync/apple-sync.ts`: use `readWithRetry`; `syncOnce` reports failure to `loop`.
+- `src/renderer/src/apple-sync/AppleSyncNotices.tsx`: fixed ids, hide on a newer sync.
 - `src/renderer/src/apple-sync/AppleSyncStatusBar.tsx`: issue count in the status line.
 - Tests: `tests/main/apple-sync/read-with-retry.test.ts` (new), additions to `library-source.test.ts`, `apple-sync.test.ts`; `tests/renderer/apple-sync/notices.test.tsx`, `apple-sync-controls.test.tsx`; `tests/shared/apple-sync.test.ts`.
 - Docs: sync spec §3.3/§6.5/§7.1, AGENTS.md decisions, `CHANGELOG.md`, `docs/manual-testing/pre-release-hardware.md` (section H).
@@ -94,27 +92,23 @@ git commit -m "fix: show one toast per Apple Music sync problem and close it whe
 
 ---
 
-### Task 3: "There were some issues" when a sync worked but files couldn't be read (#123)
+### Task 3: Status line shows how many files couldn't be read (#123)
 
 **Files:**
-- Modify: `src/shared/apple-sync.ts`, `src/main/apple-sync/apple-sync.ts` (`finished`), `src/renderer/src/apple-sync/AppleSyncNotices.tsx`, `src/renderer/src/apple-sync/AppleSyncStatusBar.tsx` (`StatusLine`)
-- Test: `tests/shared/apple-sync.test.ts`, `tests/main/apple-sync/apple-sync.test.ts`, `tests/renderer/apple-sync/notices.test.tsx`, `tests/renderer/apple-sync/apple-sync-controls.test.tsx`
+- Modify: `src/renderer/src/apple-sync/AppleSyncStatusBar.tsx` (`StatusLine`)
+- Test: `tests/renderer/apple-sync/apple-sync-controls.test.tsx`
 
 **Interfaces:**
-- Produces in `src/shared/apple-sync.ts`: `AppleSyncNotice` gains `{ kind: 'issues'; message: string | null; count: number }` (`message` is the usual "Synced with Apple Music: …" text when the sync also changed something, so one toast carries both); `export const unreadableCount = (s: SyncSummary): number` (`s.unreadable.length`).
-- Texts: title `There were some issues with the sync with Apple Music`; body `<message. >N file(s) couldn't be read. Details on the Music page lists them.` (singular for 1); color `yellow`; no auto close. Status line: `Last synced 12:36 PM — no changes · 1 couldn't be read`.
+- Produces: the status line reads `Last synced 12:36 PM — no changes · 1 couldn't be read` (the count is `status.lastResult.unreadable.length`, joined to the existing parts with ` · `-style separator like `to review`); nothing is added when there are none. No toast, no new notice, no main-process change.
 
-- [ ] **Step 1: Failing tests**
-  - Shared: `unreadableCount`.
-  - Main (`apple-sync.test.ts`): a sync whose summary has one unreadable file and no changes sends one `issues` notice with `message: null, count: 1`; the same unreadable file on the next sync sends **nothing** (it is the same set); a different set sends another; once a sync has none, the next sync with one sends again; a sync with changes and an unreadable file sends a single `issues` notice (not also `changed`) with `message` set; a sync with changes and the already-noticed unreadable set sends the usual `changed` notice.
-  - Renderer: `noticeContent` for `issues` (title, singular/plural body, yellow, with and without `message`); the status line shows `· 1 couldn't be read` only when there are unreadable files.
-- [ ] **Step 2: Run** the four files → FAIL.
-- [ ] **Step 3: Implement** in `AppleSync.finished`: keep a private `noticedIssues: string | null` (the sorted unreadable paths joined; reset to null when there are none). When the set is non-empty and differs from `noticedIssues`, send `issues` instead of `changed`; otherwise the existing `changed` / quiet-refresh logic. Not persisted across launches: a standing problem toasts once per launch. Add the `issues` case to `noticeContent` and the count to `StatusLine`.
-- [ ] **Step 4: Run** the same files → PASS.
-- [ ] **Step 5: Docs and commit.** Sync spec §6.5 (new notice) and §7.1; CHANGELOG Fixed: "When a sync with Apple Music works but some files couldn't be read, it now says \"There were some issues with the sync with Apple Music\" (once, not on every sync) instead of reporting a failure, and the Music page's status line shows how many."
+- [ ] **Step 1: Failing test:** a status with one unreadable file shows `1 couldn't be read` and a status with none does not; with changes (`2 added`) the count follows the changes in the same line.
+- [ ] **Step 2: Run** `npx vitest run tests/renderer/apple-sync/apple-sync-controls.test.tsx` → FAIL.
+- [ ] **Step 3: Implement** it in `StatusLine`, next to the existing `to review` part.
+- [ ] **Step 4: Run** the same file → PASS.
+- [ ] **Step 5: Docs and commit.** Sync spec §7.1; CHANGELOG Fixed: "The Music page's sync status line now says how many files couldn't be read, so a sync with a problem file no longer looks like a clean one."
 
 ```bash
-git commit -m "fix: report per-file sync problems as issues, not a failed sync (#123)"
+git commit -m "fix: show how many files a sync couldn't read in the status line (#123)"
 ```
 
 ---
