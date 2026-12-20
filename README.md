@@ -29,8 +29,9 @@ coming up — while you keep programming on your laptop.
    click **Open Anyway**.
 
 **Windows (beta):** download `Folk-Dance-Player-Setup-<version>.exe` and run it; it installs for your
-user only. The first Windows builds are not signed, so SmartScreen says "Windows protected your PC":
-click **More info → Run anyway**. Windows 10 or later, 64-bit.
+user only. The installer is not signed (the Microsoft Store version is, by Microsoft), so Chrome may
+block the download as "dangerous" (open the downloads list and choose **Keep**), and then SmartScreen
+says "Windows protected your PC": click **More info → Run anyway**. Windows 10 or later, 64-bit.
 
 Where your things live:
 

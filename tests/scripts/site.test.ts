@@ -5,14 +5,32 @@ const read = (file: string): string => readFileSync(`site/${file}`, 'utf8')
 const html = read('index.html')
 
 // Runs the page's blocking script against a fake page, as a browser with this user agent would.
-function systemOf(userAgent: string): string | undefined {
+interface Device {
+  maxTouchPoints?: number
+  finePointer?: boolean // the primary pointer is a mouse or trackpad
+  hover?: boolean // the primary input can hover
+}
+
+function systemOf(userAgent: string, device: Device = {}): string | undefined {
+  const { maxTouchPoints = 0, finePointer = true, hover = true } = device
   const root = { dataset: {} as Record<string, string> }
-  new Function('document', 'navigator', read('system.js'))({ documentElement: root }, { userAgent })
+  const matchMedia = (query: string): { matches: boolean } => ({
+    matches: query.includes('pointer: fine')
+      ? finePointer
+      : query.includes('hover: hover')
+        ? hover
+        : false
+  })
+  new Function('document', 'navigator', 'window', read('system.js'))(
+    { documentElement: root },
+    { userAgent, maxTouchPoints },
+    { matchMedia }
+  )
   return root.dataset['system']
 }
 
 describe('the visitor’s system', () => {
-  it('is marked on the page for Windows, which gets no download button', () => {
+  it('is marked on the page for Windows, which gets the Microsoft Store button', () => {
     expect(
       systemOf(
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36'
@@ -20,11 +38,52 @@ describe('the visitor’s system', () => {
     ).toBe('windows')
   })
 
-  it('is not marked for a Mac or a phone', () => {
+  it('is not marked for a Mac, which keeps the Mac download button', () => {
     expect(
       systemOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15')
     ).toBeUndefined()
-    expect(systemOf('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')).toBeUndefined()
+  })
+
+  it('is "other" for everything else: Linux, Android, iPhone, iPad, ChromeOS, Windows Phone', () => {
+    for (const ua of [
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36',
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+      'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+      'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36',
+      'Mozilla/5.0 (Windows Phone 10.0; Android 6.0.1) AppleWebKit/537.36 Mobile Safari/537.36 Edge/15'
+    ]) {
+      expect(systemOf(ua), ua).toBe('other')
+    }
+  })
+
+  it('treats a Mac with a touch screen as a Mac: its trackpad is the main pointer', () => {
+    expect(
+      systemOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', {
+        maxTouchPoints: 10,
+        finePointer: true,
+        hover: true
+      })
+    ).toBeUndefined()
+  })
+
+  it('treats an iPad asking for the desktop site as "other": touch is its main pointer, even with a trackpad', () => {
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15'
+    expect(systemOf(mac, { maxTouchPoints: 5, finePointer: false, hover: false })).toBe('other')
+    expect(systemOf(mac, { maxTouchPoints: 5, finePointer: false, hover: true })).toBe('other')
+    expect(systemOf(mac, { maxTouchPoints: 5, finePointer: true, hover: false })).toBe('other')
+  })
+
+  it('does not look at the pointer for a Mac without touch, or when matchMedia is missing', () => {
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15'
+    expect(systemOf(mac, { finePointer: false, hover: false })).toBeUndefined()
+    const root = { dataset: {} as Record<string, string> }
+    new Function('document', 'navigator', 'window', read('system.js'))(
+      { documentElement: root },
+      { userAgent: mac, maxTouchPoints: 5 },
+      {}
+    )
+    expect(root.dataset['system']).toBeUndefined()
   })
 
   it('loads before the page is drawn (a blocking script in the head), so the button never flashes', () => {
@@ -32,19 +91,29 @@ describe('the visitor’s system', () => {
     expect(head).toMatch(/<script src="system\.js"><\/script>/)
   })
 
-  it('hides every download call to action on Windows and shows the coming-soon note', () => {
+  it('swaps the download call to action: Store for Windows, a note for everyone else', () => {
     const css = read('style.css')
-    expect(css).toMatch(/\[data-system='windows'\] \.cta\s*\{\s*display: none/)
-    expect(css).toMatch(/\[data-system='windows'\] \.windows-note\s*\{\s*display: block/)
-    expect(html.match(/data-windows-note/g)).toHaveLength(2)
-    expect(read('main.js')).not.toMatch(/navigator|data-windows-note/)
+    expect(css).toMatch(
+      /\[data-system='windows'\] \.cta,\s*\[data-system='other'\] \.cta\s*\{\s*display: none/
+    )
+    expect(css).toMatch(/\[data-system='windows'\] \.windows-get\s*\{\s*display: block/)
+    expect(css).toMatch(/\[data-system='other'\] \.system-note\s*\{\s*display: block/)
+    expect(html.match(/data-windows-get/g)).toHaveLength(2)
+    expect(html.match(/data-other-note/g)).toHaveLength(2)
+    expect(read('main.js')).not.toMatch(/navigator|data-other-note/)
+  })
+
+  it('says the app runs on macOS and Windows only, to everyone else', () => {
+    const notes = html.match(/<p class="system-note"[^>]*>[\s\S]*?<\/p>/g) ?? []
+    expect(notes).toHaveLength(2)
+    for (const note of notes) expect(note).toMatch(/macOS and Windows only/)
   })
 })
 
 describe('Mac-only content', () => {
-  it('is hidden from Windows visitors: the Apple Music sync feature and the install steps', () => {
+  it('is hidden from everyone but Mac visitors: the Apple Music sync feature and the install steps', () => {
     expect(read('style.css')).toMatch(
-      /\[data-system='windows'\] \[data-mac-only\]\s*\{\s*display: none/
+      /\[data-system='windows'\] \[data-mac-only\],\s*\[data-system='other'\] \[data-mac-only\]\s*\{\s*display: none/
     )
     const marked = html.match(/<[^>]*data-mac-only[^>]*>/g) ?? []
     expect(marked).toHaveLength(2)
