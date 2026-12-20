@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- In the Microsoft Store version, **Help → Check for Updates in the Microsoft Store…** and a button in Settings open the app's page in the Store, where you can check for and install an update. The Store still updates the app by itself; this is for checking by hand.
+
 ## [1.0.0] - 2026-12-18
 
 ### Fixed

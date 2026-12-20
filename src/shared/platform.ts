@@ -39,6 +39,10 @@ export function storeFrom(
   return windowsStore || (!isPackaged && env['FDP_STORE'] === '1')
 }
 
+// The app's page in the Microsoft Store app (its product ID is public). The Store version has no
+// updater of its own, so this is where a person goes to check for and install an update.
+export const STORE_PAGE_LINK = 'ms-windows-store://pdp/?productid=9N54SSPPSBPX'
+
 export function capabilitiesFor(platform: Platform, store = false): Capabilities {
   const mac = platform === 'mac'
   return {

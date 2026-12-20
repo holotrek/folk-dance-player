@@ -23,6 +23,7 @@ export interface MenuOptions {
   syncAppleMusic: () => void
   takeTour: (part: TourPart) => void
   checkForUpdates: () => void
+  openStore: () => void // the Microsoft Store version's update check
   showAbout: () => void
 }
 
@@ -64,8 +65,10 @@ function windowsMenu(o: MenuOptions): MenuItemConstructorOptions[] {
         { label: 'Take the Basic Tour…', click: () => o.takeTour('basic') },
         { label: 'Take the Advanced Tour…', click: () => o.takeTour('advanced') },
         { type: 'separator' },
-        // The Microsoft Store updates its own version.
-        ...(o.caps.store ? [] : [{ label: 'Check for Updates…', click: o.checkForUpdates }]),
+        // The Microsoft Store updates its own version; its page is where to check by hand.
+        o.caps.store
+          ? { label: 'Check for Updates in the Microsoft Store…', click: o.openStore }
+          : { label: 'Check for Updates…', click: o.checkForUpdates },
         { label: `About ${o.appName}`, click: o.showAbout },
         { type: 'separator' },
         { label: `Show Logs in ${where}`, click: o.revealLogs },

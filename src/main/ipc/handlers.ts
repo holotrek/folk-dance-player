@@ -72,6 +72,8 @@ export interface HandlerDeps {
     checkNow(): Promise<UpdateCheckResult>
     install(): void
   }
+  // Opens the app's page in the Microsoft Store (the Store version's "update"); absent elsewhere.
+  openStore?: () => void
   // Called after every change to songs, dances, playlists, favorites or holding.
   onLibraryChanged: () => void
   // Called after every change to programs or their items.

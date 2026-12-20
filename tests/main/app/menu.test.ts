@@ -11,6 +11,7 @@ function setup(dev = false, appleSync = false, platform: Platform = 'mac', store
     syncAppleMusic: vi.fn(),
     takeTour: vi.fn(),
     checkForUpdates: vi.fn(),
+    openStore: vi.fn(),
     showAbout: vi.fn()
   }
   return {
@@ -113,12 +114,23 @@ const walk = (items: MenuItemConstructorOptions[]): MenuItemConstructorOptions[]
   items.flatMap((i) => [i, ...(Array.isArray(i.submenu) ? walk(i.submenu) : [])])
 
 describe('the Windows menu in the Microsoft Store version', () => {
-  test('has no Check for Updates…: the Store updates the app', () => {
+  const STORE_LABEL = 'Check for Updates in the Microsoft Store…'
+
+  test('has no Check for Updates… of its own: the Store updates the app', () => {
     const labels = (store: boolean): string[] =>
       submenu(setup(false, false, 'windows', store).menu, 'help').map((i) => i.label ?? '')
     expect(labels(false)).toContain('Check for Updates…')
     expect(labels(true)).not.toContain('Check for Updates…')
     expect(labels(true)).toContain('About Folk Dance Player')
+  })
+
+  test('offers to open the app in the Store, where an update can be installed', () => {
+    const direct = setup(false, false, 'windows', false)
+    expect(submenu(direct.menu, 'help').map((i) => i.label)).not.toContain(STORE_LABEL)
+    const store = setup(false, false, 'windows', true)
+    click(item(submenu(store.menu, 'help'), STORE_LABEL))
+    expect(store.actions.openStore).toHaveBeenCalledTimes(1)
+    expect(store.actions.checkForUpdates).not.toHaveBeenCalled()
   })
 })
 

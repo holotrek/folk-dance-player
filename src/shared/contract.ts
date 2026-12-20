@@ -74,6 +74,7 @@ export interface InvokeContract {
   'updates:getState': { args: []; result: UpdateState }
   'updates:check': { args: []; result: UpdateCheckResult }
   'updates:install': { args: []; result: void }
+  'updates:openStore': { args: []; result: void } // the Microsoft Store version's way to update
   'settings:getAll': { args: []; result: Settings }
   'settings:set': { args: [key: SettingKey, value: unknown]; result: Settings }
   'import:pickMusic': { args: []; result: string[] }
@@ -243,6 +244,7 @@ export const INVOKE_CHANNELS = [
   'updates:getState',
   'updates:check',
   'updates:install',
+  'updates:openStore',
   'settings:getAll',
   'settings:set',
   'import:pickMusic',

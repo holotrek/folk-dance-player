@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Alert,
+  Button,
   Code,
   Group,
   Loader,
@@ -152,7 +153,16 @@ export default function SettingsPage({ api }: { api: RendererApi }): React.JSX.E
           <Text size="sm">Library database (schema {info.schemaVersion}):</Text>
           <Code>{info.dbPath}</Code>
           {store ? (
-            <Text size="sm">Updated by the Microsoft Store.</Text>
+            <Group gap="sm">
+              <Text size="sm">Updated by the Microsoft Store.</Text>
+              <Button
+                variant="light"
+                size="compact-sm"
+                onClick={() => void api.invoke('updates:openStore')}
+              >
+                Open in Microsoft Store
+              </Button>
+            </Group>
           ) : (
             toggle('updates.check', 'Check for updates automatically')
           )}

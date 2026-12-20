@@ -8,7 +8,7 @@ import { createSessionPorts } from '../../../src/main/session/session-ports'
 import { SettingsStore } from '../../../src/main/settings/settings-store'
 import { createTestDb } from '../helpers/test-db'
 
-function setup(updates?: HandlerDeps['updates']) {
+function setup(updates?: HandlerDeps['updates'], openStore?: () => void) {
   const db = createTestDb()
   const settings = new SettingsStore(db)
   const player = new PlayerSession(
@@ -35,7 +35,8 @@ function setup(updates?: HandlerDeps['updates']) {
     player,
     onLibraryChanged: () => undefined,
     onProgramsChanged: () => undefined,
-    updates
+    updates,
+    openStore
   }
   return { h: createHandlers(deps) as InvokeHandlers }
 }
@@ -60,5 +61,14 @@ describe('the updates channels', () => {
     expect(await h['updates:getState']()).toEqual({ kind: 'idle' })
     expect(await h['updates:check']()).toEqual({ kind: 'unsupported' })
     expect(await h['updates:install']()).toBeUndefined()
+  })
+})
+
+describe('updates:openStore', () => {
+  test('opens the app in the Microsoft Store, and does nothing without one (the practice library)', async () => {
+    const open = vi.fn()
+    await setup(undefined, open).h['updates:openStore']()
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(await setup().h['updates:openStore']()).toBeUndefined()
   })
 })

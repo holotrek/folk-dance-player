@@ -74,7 +74,7 @@ import { PlayerSession } from './session/player-session'
 import { createSessionPorts } from './session/session-ports'
 import { guardNavigation } from './navigation'
 import { userDataOverride } from './user-data'
-import { capabilitiesFor, platformFrom, storeFrom } from '@shared/platform'
+import { capabilitiesFor, platformFrom, STORE_PAGE_LINK, storeFrom } from '@shared/platform'
 import { registerHandlers } from './ipc/register'
 import { SettingsStore } from './settings/settings-store'
 import { createWindowStateSaver, restoreBounds } from './window-state'
@@ -582,6 +582,10 @@ function startApp(): void {
             syncNow: () => void appleSync.syncNow()
           })
         },
+        openStore: () => {
+          if (tour.active()) return
+          void shell.openExternal(STORE_PAGE_LINK)
+        },
         checkForUpdates: () => {
           if (tour.active()) return
           void checkForUpdatesFromMenu(
@@ -758,6 +762,7 @@ function startApp(): void {
       libraryChanged()
     },
     updates,
+    openStore: () => void shell.openExternal(STORE_PAGE_LINK),
     tour: {
       start: (part) => tour.start(mainWindow.id, part),
       leave: () => tour.leave(),

@@ -11,6 +11,7 @@ export function updateHandlers(deps: HandlerDeps): Pick<InvokeHandlers, UpdateCh
   return {
     'updates:getState': () => updates?.getState() ?? UPDATE_IDLE,
     'updates:check': () => updates?.checkNow() ?? { kind: 'unsupported' },
-    'updates:install': () => updates?.install()
+    'updates:install': () => updates?.install(),
+    'updates:openStore': () => deps.openStore?.()
   }
 }

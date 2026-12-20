@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { capabilitiesFor, platformFrom, storeFrom } from '@shared/platform'
+import { capabilitiesFor, platformFrom, storeFrom, STORE_PAGE_LINK } from '@shared/platform'
 
 describe('platformFrom', () => {
   test('maps Node platform names', () => {
@@ -66,5 +66,11 @@ describe('storeFrom', () => {
   test('is a capability, and the Store updates the app itself', () => {
     expect(capabilitiesFor('windows', true).store).toBe(true)
     expect(capabilitiesFor('windows').store).toBe(false)
+  })
+})
+
+describe('STORE_PAGE_LINK', () => {
+  test("opens the app's page in the Microsoft Store app, where the person can update it", () => {
+    expect(STORE_PAGE_LINK).toBe('ms-windows-store://pdp/?productid=9N54SSPPSBPX')
   })
 })

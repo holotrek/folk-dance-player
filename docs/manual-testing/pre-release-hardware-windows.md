@@ -48,6 +48,7 @@ monitor and the view on the TV, and send the log's "Display event" lines if it s
 
 - [ ] 13. Check for Updates… (Help) answers "You have the latest version" or offers an update. If an update is ready, Restart to Update closes the app cleanly and the installer relaunches it (needs two published Windows releases or the local-feed rehearsal).
 - [ ] 14. Uninstall from Settings → Apps, reinstall: the library and its programs are still there.
+- [ ] 15. In the Microsoft Store version (installed from the Store, or the `store-package` build): Help has **Check for Updates in the Microsoft Store…** and no plain "Check for Updates…"; it opens the app's page in the Microsoft Store app. Settings → About says "Updated by the Microsoft Store." with an **Open in Microsoft Store** button that does the same. The direct-download installer has neither.
 
 ## Not covered by this machine
 

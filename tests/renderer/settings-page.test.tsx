@@ -20,7 +20,7 @@ function fakeApi(
       calls.push([channel, ...args])
       if (channel === 'settings:getAll') return current
       if (channel === 'remote:status' || channel === 'remote:requestAccess') return remote()
-      if (channel === 'remote:restart') return undefined
+      if (channel === 'remote:restart' || channel === 'updates:openStore') return undefined
       if (channel === 'player:getState') return IDLE_PLAYER_STATE
       if (channel === 'appleSync:status') return APPLE_SYNC_OFF
       if (channel === 'projector:displays')
@@ -93,7 +93,7 @@ describe('SettingsPage', () => {
   })
 
   test('the Microsoft Store version has no update setting: the Store updates the app', async () => {
-    const { api } = fakeApi()
+    const { api, calls } = fakeApi()
     const invoke = api.invoke
     api.invoke = ((channel: string, ...args: unknown[]) =>
       channel === 'app:getInfo'
@@ -116,6 +116,15 @@ describe('SettingsPage', () => {
     await screen.findByText(/Folk Dance Player, version 1\.4\.0/)
     expect(screen.queryByLabelText('Check for updates automatically')).toBeNull()
     expect(screen.getByText(/updated by the Microsoft Store/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Open in Microsoft Store' }))
+    expect(calls).toContainEqual(['updates:openStore'])
+  })
+
+  test('the direct download has no Microsoft Store button', async () => {
+    const { api } = fakeApi()
+    renderWithMantine(<SettingsPage api={api} />)
+    await screen.findByText(/Folk Dance Player, version/)
+    expect(screen.queryByRole('button', { name: 'Open in Microsoft Store' })).toBeNull()
   })
 
   test('saves a toggled setting', async () => {
