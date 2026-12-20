@@ -2,22 +2,21 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Sync with Apple Music stops showing a red "Couldn't sync" toast for a read that a retry would fix, never stacks identical toasts, says "There were some issues with the sync with Apple Music" when a sync worked but some files couldn't be read, and lets the organizer dismiss those per-file errors so they stop coming back.
+**Goal:** Sync with Apple Music stops showing a red "Couldn't sync" toast for a read that a retry would fix, never stacks identical toasts, and says "There were some issues with the sync with Apple Music" when a sync worked but some files couldn't be read.
 
-**Spec:** No release spec for a patch; the issues are the requirements: #123 (toast wording, per-file dismissal, stacking, failure toast after a retry) and #76 (the 30 s read timeout). Background: `docs/superpowers/specs/2026-10-15-apple-music-sync-design.md` §3.3 (controller), §5 (the engine), §6.5 (notices), §7.1 (summary). More 1.0.1 items may be added to this plan later as new tasks.
+**Spec:** No release spec for a patch; the issues are the requirements: #123 (toast wording, stacking, failure toast after a retry) and #76 (the 30 s read timeout). Background: `docs/superpowers/specs/2026-10-15-apple-music-sync-design.md` §3.3 (controller), §5 (the engine), §6.5 (notices), §7.1 (summary). More 1.0.1 items may be added to this plan later as new tasks.
 
 **Evidence (2026-12-20, 1.0.0 log):** `17:31:07 Synced` · six `Sync with Apple Music failed: The Music library reader did not finish within 30 s` over five minutes (one per window focus, each waiting the full 30 s) · `17:36:38 Synced` with no change. The "Last synced" line was correct (it shows the last success); the failures were visible only as toasts that never close.
 
-**Architecture:** Main's `AppleSync` reads the library through a `LibrarySource`; a new pure `readWithRetry` wraps that read with escalating timeouts. Notices stay one-per-occurrence from main, and the renderer gives each kind a fixed toast id so a repeat replaces instead of stacking and a later successful sync closes the failure toast. Dismissals are a setting (`appleSync.dismissed`, a list of `{ path, detail }`) applied in `AppleSync.finished`, so the stored last result, the toast and the status line all agree.
+**Architecture:** Main's `AppleSync` reads the library through a `LibrarySource`; a new pure `readWithRetry` wraps that read with escalating timeouts. Notices stay one-per-occurrence from main, and the renderer gives each kind a fixed toast id so a repeat replaces instead of stacking and a later successful sync closes the failure toast. A sync that completes with unreadable files raises one `issues` notice per set of files, from `AppleSync.finished`.
 
 **Tech Stack:** TypeScript, Electron main + React renderer, Mantine (`@mantine/notifications`), Vitest.
 
 ## Global Constraints
 
 - Main owns all state; the renderer calls channels in `src/shared/contract.ts`.
-- A setting, not a migration, for dismissals (settings are validated on read and write; a bad stored value falls back to the default).
 - Mantine components; custom CSS only in co-located `*.module.css` (none expected here).
-- Test-first (Vitest); conventional commits ending with the attribution line; one `CHANGELOG.md` line under `[Unreleased]` → `### Fixed` per user-facing change, in the same commit; an AGENTS.md decision for Tasks 1 and 4.
+- Test-first (Vitest); conventional commits ending with the attribution line; one `CHANGELOG.md` line under `[Unreleased]` → `### Fixed` per user-facing change, in the same commit; an AGENTS.md decision for Task 1.
 - Side failures never stop the music (main spec §10.1): nothing here may throw into the caller.
 - Only unit tests, `npm run typecheck`, `npx prettier --check .` and `npm run build` during implementation (CI runs e2e).
 - Do not bump the version in this plan; Prepare Release does that.
@@ -30,7 +29,6 @@ Failure modes the issues imply but no task would test by default (each has its t
 2. Sync turned off while a retry is waiting: no further attempts, no failure toast (Task 1).
 3. Two different failures in a row (timeout, then "unavailable") must each still be shown once, and the same failure repeating must not re-toast (Task 2).
 4. The same unreadable file reported by every sync must toast once, not every sync; a different set of files toasts again (Task 3).
-5. A dismissed file whose reason changes (a different `detail`) comes back; a path in a different Unicode form (NFC vs NFD) counts as the same file (Task 4).
 
 ---
 
@@ -38,13 +36,11 @@ Failure modes the issues imply but no task would test by default (each has its t
 
 - `src/main/apple-sync/library-source.ts`: `timedOut` on a failed read; `READ_TIMEOUTS_MS`.
 - Create `src/main/apple-sync/read-with-retry.ts` (pure): `readWithRetry`.
-- `src/main/apple-sync/apple-sync.ts`: use `readWithRetry`; `syncOnce` reports failure to `loop`; issues notice; dismissals (`dismiss`, `undismiss`, filter in `finished`, `status().dismissed`).
-- `src/shared/apple-sync.ts`: `AppleSyncNotice` gains `issues`; `DismissedFile`, `isDismissed`, `unreadableCount`; `AppleSyncStatus.dismissed`.
-- `src/shared/settings.ts`: `appleSync.dismissed`.
-- `src/shared/contract.ts`, `src/main/ipc/apple-sync-handlers.ts`: `appleSync:dismiss`, `appleSync:undismiss`.
+- `src/main/apple-sync/apple-sync.ts`: use `readWithRetry`; `syncOnce` reports failure to `loop`; issues notice.
+- `src/shared/apple-sync.ts`: `AppleSyncNotice` gains `issues`; `unreadableCount`.
 - `src/renderer/src/apple-sync/AppleSyncNotices.tsx`: fixed ids, `issues` content, hide on a newer sync.
-- `src/renderer/src/apple-sync/SyncSummaryView.tsx`, `AppleSyncStatusBar.tsx`: Dismiss buttons, dismissed list, issue count in the status line.
-- Tests: `tests/main/apple-sync/read-with-retry.test.ts` (new), additions to `library-source.test.ts`, `apple-sync.test.ts`; `tests/renderer/apple-sync/notices.test.tsx`, `apple-sync-controls.test.tsx`; `tests/shared/apple-sync.test.ts`; `tests/main/settings/settings-store.test.ts`; the fake API in `tests/renderer/fake-api.ts` if it lists channels or settings.
+- `src/renderer/src/apple-sync/AppleSyncStatusBar.tsx`: issue count in the status line.
+- Tests: `tests/main/apple-sync/read-with-retry.test.ts` (new), additions to `library-source.test.ts`, `apple-sync.test.ts`; `tests/renderer/apple-sync/notices.test.tsx`, `apple-sync-controls.test.tsx`; `tests/shared/apple-sync.test.ts`.
 - Docs: sync spec §3.3/§6.5/§7.1, AGENTS.md decisions, `CHANGELOG.md`, `docs/manual-testing/pre-release-hardware.md` (section H).
 
 ---
@@ -113,7 +109,7 @@ git commit -m "fix: show one toast per Apple Music sync problem and close it whe
   - Main (`apple-sync.test.ts`): a sync whose summary has one unreadable file and no changes sends one `issues` notice with `message: null, count: 1`; the same unreadable file on the next sync sends **nothing** (it is the same set); a different set sends another; once a sync has none, the next sync with one sends again; a sync with changes and an unreadable file sends a single `issues` notice (not also `changed`) with `message` set; a sync with changes and the already-noticed unreadable set sends the usual `changed` notice.
   - Renderer: `noticeContent` for `issues` (title, singular/plural body, yellow, with and without `message`); the status line shows `· 1 couldn't be read` only when there are unreadable files.
 - [ ] **Step 2: Run** the four files → FAIL.
-- [ ] **Step 3: Implement** in `AppleSync.finished`: keep a private `noticedIssues: string | null` (the sorted unreadable paths joined; reset to null when there are none). When the set is non-empty and differs from `noticedIssues`, send `issues` instead of `changed`; otherwise the existing `changed` / quiet-refresh logic. Not persisted across launches: a standing problem toasts once per launch until dismissed (Task 4). Add the `issues` case to `noticeContent` and the count to `StatusLine`.
+- [ ] **Step 3: Implement** in `AppleSync.finished`: keep a private `noticedIssues: string | null` (the sorted unreadable paths joined; reset to null when there are none). When the set is non-empty and differs from `noticedIssues`, send `issues` instead of `changed`; otherwise the existing `changed` / quiet-refresh logic. Not persisted across launches: a standing problem toasts once per launch. Add the `issues` case to `noticeContent` and the count to `StatusLine`.
 - [ ] **Step 4: Run** the same files → PASS.
 - [ ] **Step 5: Docs and commit.** Sync spec §6.5 (new notice) and §7.1; CHANGELOG Fixed: "When a sync with Apple Music works but some files couldn't be read, it now says \"There were some issues with the sync with Apple Music\" (once, not on every sync) instead of reporting a failure, and the Music page's status line shows how many."
 
@@ -123,34 +119,7 @@ git commit -m "fix: report per-file sync problems as issues, not a failed sync (
 
 ---
 
-### Task 4: Dismiss "Couldn't be read" files (#123)
-
-**Files:**
-- Modify: `src/shared/apple-sync.ts`, `src/shared/settings.ts`, `src/shared/contract.ts` (channel types ~l.223 and the channel list ~l.346), `src/main/ipc/apple-sync-handlers.ts`, `src/main/apple-sync/apple-sync.ts`, `src/renderer/src/apple-sync/SyncSummaryView.tsx`, `src/renderer/src/apple-sync/AppleSyncStatusBar.tsx`
-- Test: `tests/shared/apple-sync.test.ts`, `tests/main/settings/settings-store.test.ts`, `tests/main/apple-sync/apple-sync.test.ts`, `tests/renderer/apple-sync/apple-sync-controls.test.tsx`, fake API if needed
-
-**Interfaces:**
-- Produces: `export interface DismissedFile { path: string; detail: string }`; `export const isDismissed = (list: readonly DismissedFile[], item: ImportSummaryItem): boolean` (same path compared in NFC, same `detail ?? ''`); setting `'appleSync.dismissed': DismissedFile[]` (default `[]`; validator: array of at most 5 000 `{ path: string, detail: string }`); `AppleSyncStatus.dismissed: DismissedFile[]` (and `APPLE_SYNC_OFF.dismissed = []`); channels `'appleSync:dismiss': { args: [items: ImportSummaryItem[]]; result: void }` and `'appleSync:undismiss': { args: [items: DismissedFile[]]; result: void }`; `AppleSync.dismiss(items)` / `undismiss(items)`.
-- Behavior: `finished` removes dismissed items from `summary.unreadable` before it stores `lastResult` and before the issue notice and count (so a dismissed file never counts as an issue); `dismiss` appends to the setting (no duplicates), removes the items from the stored `lastResult.unreadable` and emits status (no `library:changed`); `undismiss` removes them from the setting and requests a sync so they show again if still unreadable.
-- UI: in the Last sync dialog's **Couldn't be read** panel each file has a **Dismiss** button and the panel has **Dismiss all**; below the summary a **Dismissed files (N)** accordion (hidden when empty) lists each with **Stop ignoring** and has **Stop ignoring all**. `SyncSummaryView` gets an optional `onDismiss?: (items: ImportSummaryItem[]) => void` (the first-sync dialog passes none, so it shows no buttons).
-
-- [ ] **Step 1: Failing tests**
-  - Shared: `isDismissed` matches NFC/NFD forms of one path, and not a different `detail`.
-  - Settings: the default is `[]`; a wrong-shaped stored value falls back to `[]`; a valid list round-trips.
-  - Main: a dismissed unreadable file is absent from the stored `lastResult`, produces no `issues` notice and no count; the same path with a different `detail` is shown; `dismiss` updates the stored last result and `status().dismissed` and emits status once; `undismiss` triggers a sync and the file reappears when the fake engine reports it again; dismissing twice stores it once.
-  - Renderer: clicking **Dismiss** on a file invokes `appleSync:dismiss` with that item; **Dismiss all** passes every unreadable item; the dismissed accordion appears only when `status.dismissed` is non-empty, and **Stop ignoring** invokes `appleSync:undismiss`.
-- [ ] **Step 2: Run** the five files → FAIL.
-- [ ] **Step 3: Implement** the types, setting, channels (add both names to the contract's channel list, the handlers' `Pick` and the handlers object), the `AppleSync` methods and filter, and the two components. The accordion reuses the layout of `SyncSummaryView`'s categories; no new CSS.
-- [ ] **Step 4: Run** the five files and `npx vitest run tests/renderer tests/main/ipc` → PASS (a test enumerating channels or settings keys will need the two channels and the new key).
-- [ ] **Step 5: Docs and commit.** AGENTS.md decision: "A file that can't be read is dismissed by path and reason, stored in the `appleSync.dismissed` setting and applied in `AppleSync.finished`." Why: the same file recurred on every sync; a setting needs no migration and is personal data; keyed by `{path, detail}` so a changed reason resurfaces; applied where the summary is stored so the toast, status line and Details agree. _Rejected:_ a table (a migration for a short list); dismissing by Apple persistent ID (the summary items have only a path); dismissing every category (only unreadable is noisy; the others are information). Sync spec §7.1. Hardware checklist section H, new step: with a deliberately corrupt audio file in Music, sync shows the "issues" toast once; Details lists it; Dismiss removes it and the next sync is quiet; Stop ignoring brings it back. CHANGELOG Fixed: "In the Music page's Last sync details you can dismiss a file that couldn't be read so it stops being reported on every sync; **Dismissed files** lists them and lets you stop ignoring them."
-
-```bash
-git commit -m "feat: dismiss files that sync with Apple Music couldn't read (#123)"
-```
-
----
-
-## Final verification (after Task 4)
+## Final verification (after Task 3)
 
 - [ ] `npx prettier --check .`, `npm run typecheck`, `npm test`, `npm run build` all exit 0 (check exit codes, do not grep the output).
 - [ ] Hardware checklist step 21 (the old 30 s question from #76) updated to say the read now retries; close #76 and #123 from the PR with `Closes`.
